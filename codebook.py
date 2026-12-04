@@ -1,57 +1,68 @@
 
 import numpy as np
 
+
 def find_nearest(vectors, codebook):
 
-    vectors = vectors.astype(float)
-
-    best_distance = np.sum((vectors - codebook[0]) ** 2, axis=1)
     best_index = np.zeros(len(vectors), dtype=int)
 
-    for k in range(1, len(codebook)):
+    for i in range(len(vectors)):
 
-        distance = np.sum((vectors - codebook[k]) ** 2, axis=1)
+        best_distance = np.sum(np.abs(vectors[i] - codebook[0]))
+        best_index[i] = 0
 
-        closer = distance < best_distance
+        for k in range(1, len(codebook)):
 
-        best_distance[closer] = distance[closer]
-        best_index[closer] = k
+            distance = np.sum(np.abs(vectors[i] - codebook[k]))
+
+            if distance < best_distance:
+                best_distance = distance
+                best_index[i] = k
 
     return best_index
 
 
-def generate_codebook(vectors, K, max_iterations=100, tolerance=0.0001):
+def generate_codebook(vectors, K, delta=1, max_iterations=100):
 
-    if K <= 0 or K > len(vectors):
-        raise ValueError("Invalid codebook size")
+    if K <= 0 or K > len(vectors) or (K & (K - 1)) != 0:
+        raise ValueError("K must be a positive power of 2 and not exceed the number of vectors")
 
     vectors = vectors.astype(float)
 
-    random_indices = np.random.choice(len(vectors), K, replace=False)
+    initial_centroid = np.mean(vectors, axis=0)
+    codebook = np.array([initial_centroid])
 
-    codebook = vectors[random_indices]
+    while len(codebook) < K:
 
-    old_error = None
+        new_codebook = []
 
-    for iteration in range(max_iterations):
+        for centroid in codebook:
+            new_codebook.append(centroid - delta)
+            new_codebook.append(centroid + delta)
 
-        labels = find_nearest(vectors, codebook)
+        codebook = np.array(new_codebook)
 
-        error = np.mean((vectors - codebook[labels]) ** 2)
+        old_labels = None
 
-        if old_error is not None and (old_error - error) <= tolerance * old_error:
-            break
+        for iteration in range(max_iterations):
 
-        for i in range(K):
+            labels = find_nearest(vectors, codebook)
 
-            cluster = vectors[labels == i]
+            updated_codebook = codebook.copy()
 
-            if len(cluster) > 0:
-                codebook[i] = np.mean(cluster, axis=0)
+            for i in range(len(codebook)):
 
-        old_error = error
+                cluster = vectors[labels == i]
 
-    print("K-Means stopped after", iteration + 1, "iterations")
+                if len(cluster) > 0:
+                    updated_codebook[i] = np.mean(cluster, axis=0)
+
+            if old_labels is not None and np.array_equal(labels, old_labels):
+                codebook = updated_codebook
+                break
+
+            old_labels = labels.copy()
+            codebook = updated_codebook
 
     return codebook
 
