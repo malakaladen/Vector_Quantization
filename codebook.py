@@ -1,53 +1,75 @@
 import numpy as np
 
 
-# Squared Euclidean distance between every vector and every codeword (vectorized)
-def _distances(vectors, codebook):
-    v = vectors.astype(np.float32)
-    c = codebook.astype(np.float32)
-    # |v - c|^2 = |v|^2 - 2 v.c + |c|^2
-    return (v ** 2).sum(axis=1)[:, None] - 2 * v @ c.T + (c ** 2).sum(axis=1)[None, :]
+# Find the nearest codeword for EVERY vector at once
+def find_nearest(vectors, codebook):
 
+    vectors = vectors.astype(float)
 
-# Index of the nearest codeword for each vector (processed in chunks to save memory)
-def _nearest(vectors, codebook, chunk=4096):
-    out = np.empty(len(vectors), dtype=np.int64)
-    for s in range(0, len(vectors), chunk):
-        out[s:s + chunk] = np.argmin(_distances(vectors[s:s + chunk], codebook), axis=1)
-    return out
+    # Smallest distance found so far for each vector
+    best_distance = np.full(len(vectors), np.inf)
+
+    # Index of the closest codeword found so far for each vector
+    best_index = np.zeros(len(vectors), dtype=int)
+
+    # Loop over the codewords only (K is small)
+    for k in range(len(codebook)):
+
+        # Squared Euclidean distance between all vectors and codeword k
+        distance = np.sum((vectors - codebook[k]) ** 2, axis=1)
+
+        # Which vectors are closer to codeword k than to the previous best?
+        closer = distance < best_distance
+
+        best_distance[closer] = distance[closer]
+        best_index[closer] = k
+
+    return best_index
 
 
 # Generate the codebook using K-Means
-def generate_codebook(vectors, K, max_iter=100):
+def generate_codebook(vectors, K, max_iterations=100, tolerance=0.0001):
 
     if K <= 0 or K > len(vectors):
         raise ValueError("Invalid codebook size")
 
+    vectors = vectors.astype(float)
+
+    # Initialize K random vectors from the image vectors
     random_indices = np.random.choice(len(vectors), K, replace=False)
-    codebook = vectors[random_indices].astype(np.float64)
 
-    for iteration in range(max_iter):
+    codebook = vectors[random_indices]
 
-        labels = _nearest(vectors, codebook)
+    old_error = None
 
-        new_codebook = codebook.copy()
-        sums = np.zeros_like(codebook)
-        np.add.at(sums, labels, vectors)
-        counts = np.bincount(labels, minlength=K)
-        nonempty = counts > 0
-        new_codebook[nonempty] = sums[nonempty] / counts[nonempty][:, None]
+    for iteration in range(max_iterations):
 
-        print(f"K-Means iteration {iteration + 1}/{max_iter}", end="\r")
+        # Assign each vector to its nearest codeword
+        labels = find_nearest(vectors, codebook)
 
-        if np.allclose(codebook, new_codebook):
+        # Average squared error between each vector and its codeword
+        error = np.mean((vectors - codebook[labels]) ** 2)
+
+        # Stop when the error is almost not improving anymore
+        if old_error is not None and (old_error - error) <= tolerance * old_error:
             break
 
-        codebook = new_codebook
+        # Update each codeword to be the average of its cluster
+        for i in range(K):
 
-    print()
+            cluster = vectors[labels == i]
+
+            if len(cluster) > 0:
+                codebook[i] = np.mean(cluster, axis=0)
+
+        old_error = error
+
+    print("K-Means stopped after", iteration + 1, "iterations")
+
     return codebook
 
 
 # Encode vectors using the codebook
 def encode_vectors(vectors, codebook):
-    return _nearest(vectors, codebook)
+
+    return find_nearest(vectors, codebook)
