@@ -1,4 +1,3 @@
-
 import math
 import struct
 import os
@@ -18,27 +17,11 @@ def compress_indices(indices, K, output_path,
 
     count = len(indices)
 
-    # Convert indices to binary
-    binary_stream = ""
-
-    for index in indices:
-
-        binary_index = format(int(index), '0' + str(bits) + 'b')
-
-        binary_stream += binary_index
-
-    # Add zeros to complete the last byte
-    while len(binary_stream) % 8 != 0:
-        binary_stream += '0'
-
-    # Convert binary string to bytes
-    binary_data = bytearray()
-
-    for i in range(0, len(binary_stream), 8):
-
-        byte = binary_stream[i:i + 8]
-
-        binary_data.append(int(byte, 2))
+    # Convert indices to a packed bit stream (fast, numpy)
+    import numpy as np
+    idx = np.asarray(indices, dtype=np.uint32)
+    bit_matrix = ((idx[:, None] >> np.arange(bits - 1, -1, -1)) & 1).astype(np.uint8)
+    binary_data = np.packbits(bit_matrix.flatten()).tobytes()
 
     # Save metadata and binary stream
     with open(output_path, "wb") as file:

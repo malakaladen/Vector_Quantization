@@ -1,11 +1,12 @@
-
-from PIL import Image
+from PIL import Image, ImageOps
 import numpy as np
 
 
 # Read the image
 def load_image(path):
-    image = Image.open(path).convert("L")
+    image = Image.open(path)
+    image = ImageOps.exif_transpose(image)  # respect the EXIF rotation tag
+    image = image.convert("L")
     image = np.array(image)
 
     return image
