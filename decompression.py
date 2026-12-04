@@ -3,37 +3,29 @@ import math
 import struct
 
 
-# Decompress the binary stream and return indices
 def decompress_indices(stream_path):
 
     with open(stream_path, "rb") as file:
 
-        # Read metadata
-        header = file.read(36)
+        header = file.read(32)
 
-        magic, original_h, original_w, block_h, block_w, padded_h, padded_w, K, count = struct.unpack(
-            ">4s8I", header
+        original_h, original_w, block_h, block_w, padded_h, padded_w, K, count = struct.unpack(
+            ">8I", header
         )
 
-        if magic != b"VQ01":
-            raise ValueError("Invalid compressed file")
 
-        # Calculate bits per index
         if K == 1:
             bits = 1
         else:
             bits = math.ceil(math.log2(K))
 
-        # Read binary data
         binary_data = file.read()
 
-    # Convert bytes to binary string
     binary_stream = ""
 
     for byte in binary_data:
         binary_stream += format(byte, '08b')
 
-    # Read each index
     indices = []
 
     for i in range(count):
@@ -48,7 +40,7 @@ def decompress_indices(stream_path):
 
         indices.append(index)
 
-    # Save image information
+
     metadata = {
         "original_h": original_h,
         "original_w": original_w,
