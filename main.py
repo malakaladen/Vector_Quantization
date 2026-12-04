@@ -12,7 +12,6 @@ from compression import compress_indices, calculate_compression_ratio
 from decompression import decompress_indices
 
 
-# Create output folder
 os.makedirs("output", exist_ok=True)
 
 
@@ -25,7 +24,6 @@ while True:
 
     choice = input("Choose an option: ")
 
-    # Compression
     if choice == "1":
 
         image_path = input("Enter image path: ")
@@ -35,31 +33,24 @@ while True:
 
         K = int(input("Enter codebook size K: "))
 
-        # Read image
         image = load_image(image_path)
 
         original_h, original_w = image.shape
 
-        # Apply padding
         padded_image = pad_image(image, block_h, block_w)
 
         padded_h, padded_w = padded_image.shape
 
-        # Convert image into vectors
         vectors = image_to_vectors(padded_image, block_h, block_w)
 
-        # Generate codebook
         codebook = generate_codebook(vectors, K)
 
-        # Encode vectors
         indices = encode_vectors(vectors, codebook)
 
-        # Save codebook
         codebook_path = "output/codebook.bin"
 
         save_codebook(codebook, codebook_path)
 
-        # Save compressed binary stream
         compressed_path = "output/compressed.bin"
 
         compress_indices(
@@ -69,7 +60,6 @@ while True:
             padded_h, padded_w
         )
 
-        # Calculate compression ratio
         original_size = os.path.getsize(image_path)
 
         ratio, compressed_size, codebook_size = calculate_compression_ratio(
@@ -87,27 +77,21 @@ while True:
         print("Compression Ratio:", round(ratio, 2))
 
 
-    # Decompression
     elif choice == "2":
 
         compressed_path = input("Enter compressed file path: ")
         codebook_path = input("Enter codebook file path: ")
 
-        # Read compressed indices
         indices, metadata = decompress_indices(compressed_path)
 
-        # Load codebook
         codebook = load_codebook(codebook_path)
 
-        # Convert indices into vectors
         decoded_vectors = codebook[indices]
 
-        # Convert pixel values to integers
         decoded_vectors = np.round(decoded_vectors)
         decoded_vectors = np.clip(decoded_vectors, 0, 255)
         decoded_vectors = decoded_vectors.astype(np.uint8)
 
-        # Rebuild image
         image = vectors_to_image(
             decoded_vectors,
             metadata["padded_h"],
@@ -116,21 +100,18 @@ while True:
             metadata["block_w"]
         )
 
-        # Remove padding
         image = remove_padding(
             image,
             metadata["original_h"],
             metadata["original_w"]
         )
 
-        # Save reconstructed image
         save_image(image, "output/reconstructed.png")
 
         print("\nDecompression completed successfully!")
         print("Image saved in output/reconstructed.png")
 
 
-    # Exit
     elif choice == "3":
 
         print("Goodbye!")
