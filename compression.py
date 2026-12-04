@@ -5,11 +5,10 @@ import os
 
 # Compress indices and save them as a binary stream
 def compress_indices(indices, K, output_path,
-                     original_h, original_w,
-                     block_h, block_w,
-                     padded_h, padded_w):
+                    original_h, original_w,
+                    block_h, block_w,
+                    padded_h, padded_w):
 
-    # Calculate bits needed for each index
     if K == 1:
         bits = 1
     else:
@@ -17,7 +16,6 @@ def compress_indices(indices, K, output_path,
 
     count = len(indices)
 
-    # Convert indices to binary
     binary_stream = ""
 
     for index in indices:
@@ -26,11 +24,11 @@ def compress_indices(indices, K, output_path,
 
         binary_stream += binary_index
 
-    # Add zeros to complete the last byte
+
     while len(binary_stream) % 8 != 0:
         binary_stream += '0'
 
-    # Convert binary string to bytes
+
     binary_data = bytearray()
 
     for i in range(0, len(binary_stream), 8):
@@ -39,12 +37,10 @@ def compress_indices(indices, K, output_path,
 
         binary_data.append(int(byte, 2))
 
-    # Save metadata and binary stream
     with open(output_path, "wb") as file:
 
         file.write(struct.pack(
-            ">4s8I",
-            b"VQ01",
+            ">8I",
             original_h,
             original_w,
             block_h,
@@ -58,7 +54,6 @@ def compress_indices(indices, K, output_path,
         file.write(binary_data)
 
 
-# Calculate compression ratio
 def calculate_compression_ratio(original_size, compressed_path, codebook_path):
 
     compressed_size = os.path.getsize(compressed_path)
